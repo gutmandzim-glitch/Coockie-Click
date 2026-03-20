@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cookie Clicker: Sound & Account Edition</title>
+    <style>
+        /* БАЗОВЫЕ СТИЛИ */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle, #2c3e50, #000000);
+            color: white; margin: 0; height: 100vh;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            overflow: hidden; user-select: none;
+        }
+
+        /* ОКНО ВХОДА */
+        #login-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 3000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        #login-overlay input {
+            padding: 15px; font-size: 20px; border-radius: 10px; border: none;
+            width: 250px; text-align: center; margin-bottom: 20px; outline: none;
+        }
+        #login-overlay button {
+            padding: 15px 50px; background: #27ae60; color: white; border: none;
+            border-radius: 50px; cursor: pointer; font-weight: bold; font-size: 18px;
+        }
+
+        /* СТАТИСТИКА */
+        .stats { position: absolute; top: 20px; text-align: center; z-index: 10; }
+        #score { font-size: 54px; font-weight: bold; text-shadow: 0 0 20px rgba(255,255,255,0.3); }
+        .sub-stats { font-size: 16px; opacity: 0.8; margin-top: 5px; }
+        #user-tag { position: fixed; top: 10px; right: 10px; font-size: 14px; opacity: 0.6; cursor: pointer; border-bottom: 1px dashed; }
+
+        /* ПЕЧЕНЬКА */
+        .cookie-container { animation: rotate 30s linear infinite; display: flex; align-items: center; justify-content: center; }
+        #cookie { font-size: 220px; cursor: pointer; filter: drop-shadow(0 0 30px rgba(255, 165, 0, 0.2)); transition: transform 0.05s; }
+        #cookie.clicking { animation: shake 0.1s ease-in-out; }
+
+        @keyframes shake { 0% { transform: scale(0.95); } 50% { transform: scale(0.9); } 100% { transform: scale(0.95); } }
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* МЕНЮ */
+        .menu {
+            position: fixed; top: 0; width: 320px; height: 100%;
+            background: rgba(0, 0, 0, 0.95); backdrop-filter: blur(15px);
+            transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            padding: 20px; z-index: 100; overflow-y: auto;
+        }
+        .right-menu { right: -400px; box-shadow: -10px 0 30px rgba(0,0,0,0.7); }
+        .left-menu { left: -400px; box-shadow: 10px 0 30px rgba(0,0,0,0.7); }
+        .right-menu.active { right: 0; }
+        .left-menu.active { left: 0; }
+
+        /* МАГАЗИН СКИНОВ */
+        .coin-stats {
+            background: linear-gradient(135deg, #f1c40f, #e67e22);
+            color: #000; padding: 15px; border-radius: 10px; margin-bottom: 15px; text-align: center; font-weight: bold;
+        }
+        .exchange-box {
+            background: rgba(255,255,255,0.1); padding: 15px; border-radius: 10px; margin-bottom: 20px;
+            border: 1px dashed #f1c40f; text-align: center;
+        }
+        .exchange-box button {
+            background: #f1c40f; color: black; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; margin-top: 10px; font-weight: bold;
+        }
+        .skin-item { display: flex; align-items: center; background: rgba(255,255,255,0.05); padding: 10px; margin: 10px 0; border-radius: 8px; }
+        .skin-preview { font-size: 40px; margin-right: 15px; }
+        .skin-info { flex-grow: 1; }
+
+        /* МАГАЗИН УЛУЧШЕНИЙ И ПОДСКАЗКИ */
+        .item { position: relative; background: rgba(255,255,255,0.1); padding: 15px; margin: 10px 0; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05); }
+        .item.locked { display: none; }
+        .item.unlocked { display: block; animation: appear 0.5s ease-out; }
+        .item button { width: 100%; padding: 10px; margin-top: 10px; cursor: pointer; background: #27ae60; border: none; color: white; border-radius: 5px; font-weight: bold; }
+        .item button:disabled { background: #555; opacity: 0.5; cursor: default; }
+
+        @keyframes appear { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        .item::after {
+            content: attr(data-description);
+            position: absolute; bottom: 105%; left: 50%; transform: translateX(-50%);
+            background: #34495e; color: white; padding: 8px 12px; border-radius: 8px;
+            font-size: 13px; white-space: nowrap; opacity: 0; pointer-events: none;
+            transition: 0.3s; z-index: 1000; box-shadow: 0 5px 15px rgba(0,0,0,0.5); border: 1px solid #f1c40f;
+        }
+        .item:hover::after { opacity: 1; bottom: 115%; }
+        .item::before {
+            content: ''; position: absolute; bottom: 95%; left: 50%; transform: translateX(-50%);
+            border: 8px solid transparent; border-top-color: #f1c40f; opacity: 0; transition: 0.3s; pointer-events: none;
+        }
+        .item:hover::before { opacity: 1; bottom: 105%; }
+
+        /* КНОПКИ */
+        #open-shop { position: absolute; bottom: 30px; right: 30px; padding: 15px 40px; font-size: 20px; background: #e67e22; border: none; border-radius: 50px; color: white; cursor: pointer; }
+        #open-skins { position: absolute; bottom: 30px; left: 30px; padding: 15px 40px; font-size: 20px; background: #3498db; border: none; border-radius: 50px; color: white; cursor: pointer; }
+        .close-btn { background: none; border: none; color: white; font-size: 30px; cursor: pointer; }
+
+        /* ЭФФЕКТЫ */
+        #golden-cookie { position: fixed; font-size: 80px; cursor: pointer; z-index: 1500; display: none; filter: drop-shadow(0 0 20px #f1c40f); animation: goldenPulse 1.5s infinite; }
+        @keyframes goldenPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+        #bonus-timer { position: fixed; top: 20px; left: 20px; background: #f1c40f; color: #000; padding: 12px 20px; border-radius: 50px; font-weight: bold; display: none; z-index: 1000; }
+        .achievement { position: fixed; top: -100px; left: 50%; transform: translateX(-50%); background: #2ecc71; color: white; padding: 15px 30px; border-radius: 50px; transition: 0.5s; z-index: 2000; border: 2px solid white; }
+        .achievement.show { top: 20px; }
+        .floating-text { position: absolute; color: #f1c40f; font-weight: bold; font-size: 32px; pointer-events: none; animation: floatUp 0.8s forwards; z-index: 1000; }
+        @keyframes floatUp { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-100px); } }
+    </style>
+</head>
+<body>
+
+<!-- ОКНО ВХОДА -->
+<div id="login-overlay">
+    <h1 style="color:#f1c40f;">Cookie Clicker</h1>
+    <input type="text" id="username-input" placeholder="Введите ваш ник..." maxlength="12">
+    <button onclick="login()">Войти / Создать</button>
+</div>
+
+<!-- АУДИО ЭФФЕКТЫ -->
+<audio id="clickSound" src="click-button-single-dry-soft-muted.mp3" preload="auto"></audio>
+<audio id="bgMusic" src="0acc5912d33cb02.mp3" loop></audio>
+<audio id="buySound" src="3161a4b1f16279d.mp3" preload="auto"></audio>
+<audio id="achievementSound" src="9f3d770d1446e6c.mp3" preload="auto"></audio>
+<audio id="unlockSound" src="dd3987ac8379932.mp3" preload="auto"></audio>
+
+<div id="user-tag" onclick="logout()">Сменить аккаунт</div>
+<div id="golden-cookie" onclick="collectGolden()">✨🍪✨</div>
+<div id="bonus-timer">🔥 МЕГА-КЛИК x7: <span id="timer-val">20</span>с</div>
+<div id="achievement-box" class="achievement"><span id="ach-icon">🏆</span> <span id="ach-text"></span></div>
+
+<div class="stats">
+    <div id="score">0</div>
+    <div class="sub-stats">Клик: <span id="perClickDisplay">1</span> | Авто: <span id="perSecDisplay">0</span>/сек</div>
+</div>
+
+<!-- ЛЕВОЕ МЕНЮ: СКИНЫ -->
+<div id="skins-menu" class="menu left-menu">
+    <button class="close-btn" onclick="toggleSkins()">×</button>
+    <h2>Магазин скинов</h2>
+    <div class="coin-stats">💰 Монеты: <span id="coinsDisplay">0</span></div>
+    <div class="exchange-box">
+        <strong>Обмен валюты</strong><br><small>3 печеньки = 1 монета</small><br>
+        <button onclick="exchangeCookies()">Продать всё</button>
+    </div>
+    <div id="skins-list">
+        <div class="skin-item">
+            <div class="skin-preview">🍪</div><div class="skin-info"><strong>Классика</strong><br><small>Бесплатно</small></div>
+            <button onclick="setSkin('🍪')">Надеть</button>
+        </div>
+        <div class="skin-item">
+            <div class="skin-preview">🍩</div><div class="skin-info"><strong>Пончик</strong><br><small>500 монет</small></div>
+            <button id="btn-donut" onclick="buySkin('🍩', 500, 'btn-donut')">Купить</button>
+        </div>
+        <div class="skin-item">
+            <div class="skin-preview">🍕</div><div class="skin-info"><strong>Пицца</strong><br><small>2,000 монет</small></div>
+            <button id="btn-pizza" onclick="buySkin('🍕', 2000, 'btn-pizza')">Купить</button>
+        </div>
+        <div class="skin-item">
+            <div class="skin-preview">🧁</div><div class="skin-info"><strong>Кекс</strong><br><small>5,000 монет</small></div>
+            <button id="btn-cupcake" onclick="buySkin('🧁', 5000, 'btn-cupcake')">Купить</button>
+        </div>
+    </div>
+</div>
+
+<!-- ПРАВОЕ МЕНЮ: УЛУЧШЕНИЯ -->
+<div id="shop-menu" class="menu right-menu">
+    <button class="close-btn" onclick="toggleShop()" style="float: right;">×</button>
+    <h2>Магазин</h2>
+    <div style="background: rgba(142, 68, 173, 0.3); padding: 10px; border-radius: 10px; text-align: center; margin-bottom: 10px;">
+        ✨ Наследие: <span id="rebirthLevel">0</span> (x<span id="rebirthMult">1</span>)
+    </div>
+    <div class="item" data-description="Увеличивает силу твоего клика на 1">
+        <strong>🚀 Супер-Клик</strong><br>Цена: <span id="upgradeCost">10</span> <button id="buyUpgrade" onclick="buyUpgrade()">+1 к клику</button>
+    </div>
+    <div class="item" data-description="Нанимает повара, который кликает за тебя">
+        <strong>👨‍🍳 Авто-Повар</strong><br>Цена: <span id="autoCost">50</span> <button id="buyAuto" onclick="buyAuto()">+1 в сек.</button>
+    </div>
+    <div id="item-factory" class="item locked" data-description="Целая линия по производству печенья">
+        <strong>🏭 Фабрика</strong><br>Цена: <span id="factoryCost">500</span> <button id="buyFactory" onclick="buyFactory()">+10 в сек.</button>
+    </div>
+    <div id="item-double" class="item locked" data-description="Древнее заклинание: удваивает силу клика навсегда">
+        <strong>✨ Магия</strong><br>Цена: <span id="doubleCost">2000</span> <button id="buyDouble" onclick="buyDouble()">Клик x2</button>
+    </div>
+    <div id="item-prestige" class="item locked" data-description="Повышает твой статус: доход +20% ко всему">
+        <strong>🏆 Престиж</strong><br>Цена: <span id="prestigeCost">10000</span> <button id="buyPrestige" onclick="buyPrestige()">Доход +20%</button>
+    </div>
+    <div id="item-rebirth" class="item locked" data-description="Сброс всего ради постоянного множителя x2" style="background: linear-gradient(135deg, #8e44ad, #2c3e50); border: 2px solid #f1c40f;">
+        <strong>💎 ПЕРЕРОЖДЕНИЕ</strong><br><span id="rebirthCostText">Цена: 15,000</span> <button class="rebirth-btn" onclick="performRebirth()">УДВОИТЬ ВСЁ</button>
+    </div>
+</div>
+
+<div class="cookie-container"><div id="cookie" onclick="clickCookie(event)">🍪</div></div>
+
+<button id="open-skins" onclick="toggleSkins()">👕 Скины</button>
+<button id="open-shop" onclick="toggleShop()">🛒 Магазин</button>
+
+<script>
+    // ПЕРЕМЕННЫЕ ИГРОКА
+    let currentUser = "";
+    let score = 0, pointsPerClick = 1, upgradeCost = 10, autoClickers = 0, autoCost = 50, factories = 0, factoryCost = 500, clickMultiplier = 1, doubleCost = 2000, prestigeBonus = 1.0, prestigeCost = 10000, rebirthCount = 0, rebirthBaseCost = 15000;
+    let coins = 0, currentSkin = '🍪', ownedSkins = ['🍪'], goldenMultiplier = 1, goldenTimer = null, musicStarted = false;
+    let achievements = { first: false, thousand: false };
+
+    // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+    function playSound(id, vol = 0.5) {
+        const s = document.getElementById(id);
+        if (s) { s.currentTime = 0; s.volume = vol; s.play().catch(()=>{}); }
+    }
+
+    // СИСТЕМА АККАУНТОВ
+    function login() {
+        const input = document.getElementById('username-input');
+        const name = input.value.trim().toLowerCase();
+        if (!name) return alert("Введите имя аккаунта!");
+        currentUser = name;
+        document.getElementById('login-overlay').style.display = 'none';
+        document.getElementById('user-tag').innerText = `Игрок: ${currentUser} (Выйти)`;
+        load();
+        showAchievement(`Привет, ${currentUser}!`, "👋");
+    }
+
+    function logout() { save(); location.reload(); }
+
+    function save() {
+        if (!currentUser) return;
+        let accounts = JSON.parse(localStorage.getItem('cookieClicker_Accounts')) || {};
+        accounts[currentUser] = {
+            score, pointsPerClick, upgradeCost, autoClickers, autoCost,
+            factories, factoryCost, clickMultiplier, doubleCost,
+            prestigeBonus, prestigeCost, rebirthCount, coins,
+            currentSkin, ownedSkins, achievements
+        };
+        localStorage.setItem('cookieClicker_Accounts', JSON.stringify(accounts));
+    }
+
+    function load() {
+        let accounts = JSON.parse(localStorage.getItem('cookieClicker_Accounts')) || {};
+        const d = accounts[currentUser];
+        if (d) {
+            score = d.score; pointsPerClick = d.pointsPerClick; upgradeCost = d.upgradeCost;
+            autoClickers = d.autoClickers; autoCost = d.autoCost;
+            factories = d.factories; factoryCost = d.factoryCost;
+            clickMultiplier = d.clickMultiplier; doubleCost = d.doubleCost;
+            prestigeBonus = d.prestigeBonus; prestigeCost = d.prestigeCost;
+            rebirthCount = d.rebirthCount;
+            coins = d.coins || 0; currentSkin = d.currentSkin || '🍪';
+            ownedSkins = d.ownedSkins || ['🍪']; achievements = d.achievements || achievements;
+            document.getElementById('cookie').innerText = currentSkin;
+        } else {
+            resetToDefault();
+        }
+        updateDisplay();
+    }
+
+    function resetToDefault() {
+        score = 0; pointsPerClick = 1; upgradeCost = 10; autoClickers = 0; autoCost = 50;
+        factories = 0; factoryCost = 500; clickMultiplier = 1; doubleCost = 2000;
+        prestigeBonus = 1.0; prestigeCost = 10000; rebirthCount = 0; coins = 0;
+        currentSkin = '🍪'; ownedSkins = ['🍪']; achievements = { first: false, thousand: false };
+        document.getElementById('cookie').innerText = '🍪';
+    }
+
+    // ИНТЕРФЕЙС
+    function toggleShop() { document.getElementById('shop-menu').classList.toggle('active'); }
+    function toggleSkins() { document.getElementById('skins-menu').classList.toggle('active'); }
+
+    function showAchievement(text, icon) {
+        const box = document.getElementById('achievement-box');
+        document.getElementById('ach-text').innerText = text;
+        document.getElementById('ach-icon').innerText = icon;
+        box.classList.add('show'); 
+        playSound('achievementSound', 0.6);
+        setTimeout(() => box.classList.remove('show'), 3000);
+    }
+
+    function updateDisplay() {
+        const rMult = Math.pow(2, rebirthCount);
+        const curRebirthCost = rebirthBaseCost * Math.pow(2, rebirthCount);
+        const curClick = Math.round(pointsPerClick * clickMultiplier * prestigeBonus * rMult * goldenMultiplier);
+        const curAuto = Math.round((autoClickers + (factories * 10)) * prestigeBonus * rMult);
+
+        document.getElementById('score').innerText = Math.floor(score).toLocaleString();
+        document.getElementById('perClickDisplay').innerText = curClick;
+        document.getElementById('perSecDisplay').innerText = curAuto;
+        document.getElementById('coinsDisplay').innerText = coins.toLocaleString();
+        document.getElementById('rebirthLevel').innerText = rebirthCount;
+        document.getElementById('rebirthMult').innerText = rMult;
+        document.getElementById('rebirthCostText').innerText = `Цена: ${curRebirthCost.toLocaleString()}`;
+
+        document.getElementById('upgradeCost').innerText = upgradeCost;
+        document.getElementById('autoCost').innerText = autoCost;
+        document.getElementById('factoryCost').innerText = factoryCost;
+        document.getElementById('doubleCost').innerText = doubleCost;
+        document.getElementById('prestigeCost').innerText = prestigeCost;
+
+        document.getElementById('buyUpgrade').disabled = score < upgradeCost;
+        document.getElementById('buyAuto').disabled = score < autoCost;
+        document.getElementById('buyFactory').disabled = score < factoryCost;
+        document.getElementById('buyDouble').disabled = score < doubleCost;
+        document.getElementById('buyPrestige').disabled = score < prestigeCost;
+        document.querySelector('.rebirth-btn').disabled = score < curRebirthCost;
+
+        // ЛОГИКА РАЗБЛОКИРОВКИ С ЗВУКОМ
+        checkUnlock('item-factory', factoryCost * 0.7);
+        checkUnlock('item-double', doubleCost * 0.7);
+        checkUnlock('item-prestige', prestigeCost * 0.7);
+        checkUnlock('item-rebirth', curRebirthCost * 0.8);
+
+        updateSkinButtons();
+        checkAchievements();
+    }
+
+    function checkUnlock(id, threshold) {
+        const el = document.getElementById(id);
+        if (score >= threshold && !el.classList.contains('unlocked')) {
+            el.classList.add('unlocked');
+            playSound('unlockSound', 0.3);
+        }
+    }
+
+    // СКИНЫ
+    function exchangeCookies() {
+        if (score < 3) return;
+        const earned = Math.floor(score / 3);
+        score -= earned * 3; coins += earned;
+        playSound('buySound', 0.5);
+        showAchievement(`Получено ${earned} монет!`, "💰"); updateDisplay(); save();
+    }
+
+    function buySkin(emoji, price, id) {
+        if (ownedSkins.includes(emoji)) { setSkin(emoji); return; }
+        if (coins >= price) {
+            coins -= price; ownedSkins.push(emoji); setSkin(emoji); 
+            playSound('buySound', 0.6);
+            showAchievement("Стиль куплен!", emoji); 
+        } else alert("Маловато монет!");
+    }
+
+    function setSkin(emoji) { currentSkin = emoji; document.getElementById('cookie').innerText = emoji; updateDisplay(); save(); }
+
+    function updateSkinButtons() {
+        const skins = [{e:'🍩', id:'btn-donut'}, {e:'🍕', id:'btn-pizza'}, {e:'🧁', id:'btn-cupcake'}];
+        skins.forEach(s => {
+            const b = document.getElementById(s.id);
+            if (b && ownedSkins.includes(s.e)) {
+                b.innerText = (currentSkin === s.e) ? "Надето" : "Надеть";
+                b.style.background = (currentSkin === s.e) ? "#555" : "#3498db";
+            }
+        });
+    }
+
+    // ЛОГИКА ИГРЫ
+    function clickCookie(event) {
+        if (!currentUser) return;
+        if (!musicStarted) { 
+            const music = document.getElementById('bgMusic');
+            music.volume = 0.2; music.play().catch(() => {});
+            musicStarted = true; 
+        }
+        playSound('clickSound', 0.4);
+        
+        const gain = Math.round(pointsPerClick * clickMultiplier * prestigeBonus * Math.pow(2, rebirthCount) * goldenMultiplier);
+        score += gain;
+
+        const p = document.createElement('div'); p.innerText = `+${gain}`; p.className = 'floating-text';
+        p.style.left = event.pageX + 'px'; p.style.top = event.pageY + 'px';
+        document.body.appendChild(p); setTimeout(() => p.remove(), 800);
+
+        const c = document.getElementById('cookie'); c.classList.remove('clicking'); void c.offsetWidth; c.classList.add('clicking');
+        updateDisplay(); save();
+    }
+
+    function buyUpgrade() { if (score >= upgradeCost) { score -= upgradeCost; pointsPerClick++; upgradeCost = Math.round(upgradeCost * 1.6); playSound('buySound'); updateDisplay(); save(); } }
+    function buyAuto() { if (score >= autoCost) { score -= autoCost; autoClickers++; autoCost = Math.round(autoCost * 1.8); playSound('buySound'); updateDisplay(); save(); } }
+    function buyFactory() { if (score >= factoryCost) { score -= factoryCost; factories++; factoryCost = Math.round(factoryCost * 2); playSound('buySound'); updateDisplay(); save(); } }
+    function buyDouble() { if (score >= doubleCost) { score -= doubleCost; clickMultiplier *= 2; doubleCost = Math.round(doubleCost * 5); playSound('buySound'); updateDisplay(); save(); } }
+    function buyPrestige() { if (score >= prestigeCost) { score -= prestigeCost; prestigeBonus += 0.2; prestigeCost = Math.round(prestigeCost * 4); playSound('buySound'); updateDisplay(); save(); } }
+
+    function performRebirth() {
+        const cost = rebirthBaseCost * Math.pow(2, rebirthCount);
+        if (score >= cost && confirm(`Переродиться? Прогресс сбросится, но доход удвоится!`)) {
+            rebirthCount++; score = 0; pointsPerClick = 1; upgradeCost = 10; autoClickers = 0; autoCost = 50;
+            factories = 0; factoryCost = 500; clickMultiplier = 1; doubleCost = 2000; prestigeBonus = 1.0; prestigeCost = 10000;
+            document.querySelectorAll('.item').forEach(i => { if(i.id) i.classList.remove('unlocked'); });
+            playSound('achievementSound', 0.8);
+            showAchievement("Новая эра!", "✨"); updateDisplay(); save();
+        }
+    }
+
+    function collectGolden() {
+        document.getElementById('golden-cookie').style.display = 'none'; goldenMultiplier = 7;
+        const t = document.getElementById('bonus-timer'); t.style.display = 'block';
+        playSound('achievementSound', 0.5);
+        let left = 20; document.getElementById('timer-val').innerText = left;
+        if (goldenTimer) clearInterval(goldenTimer);
+        goldenTimer = setInterval(() => {
+            left--; document.getElementById('timer-val').innerText = left;
+            if (left <= 0) { clearInterval(goldenTimer); goldenMultiplier = 1; t.style.display = 'none'; updateDisplay(); }
+        }, 1000);
+        updateDisplay();
+    }
+
+    function spawnGolden() {
+        if (!currentUser) return;
+        const g = document.getElementById('golden-cookie');
+        g.style.left = (Math.random() * (window.innerWidth - 100) + 50) + 'px';
+        g.style.top = (Math.random() * (window.innerHeight - 100) + 50) + 'px';
+        g.style.display = 'block'; setTimeout(() => g.style.display = 'none', 10000);
+        setTimeout(spawnGolden, Math.random() * 60000 + 60000);
+    }
+
+    function checkAchievements() {
+        if (!achievements.first && score >= 1) { achievements.first = true; showAchievement("Первая крошка", "🍪"); }
+        if (!achievements.thousand && score >= 1000) { achievements.thousand = true; showAchievement("Магнат", "💰"); }
+    }
+
+    setInterval(() => {
+        if (!currentUser) return;
+        const gain = (autoClickers + (factories * 10)) * prestigeBonus * Math.pow(2, rebirthCount);
+        if (gain > 0) { score += gain; updateDisplay(); save(); }
+    }, 1000);
+
+    setTimeout(spawnGolden, 30000);
+</script>
+</body>
+</html>
